@@ -1,0 +1,126 @@
+services:
+  # PostgreSQL база данных (общий контейнер для всех сервисов)
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker-init/init-multiple-databases.sql:/docker-entrypoint-initdb.d/init-multiple-databases.sql
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # User Service
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      DB_USER: postgres
+      DB_HOST: postgres
+      DB_NAME: users_db
+      DB_PASSWORD: postgres
+      DB_PORT: 5432
+      PORT: 3001
+      BILLING_SERVICE_URL: http://billing-service:3003
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      billing-service:
+        condition: service_started
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Order Service
+  order-service:
+    build:
+      context: ./order-service
+      dockerfile: Dockerfile
+    container_name: order-service
+    environment:
+      DB_USER: postgres
+      DB_HOST: postgres
+      DB_NAME: orders_db
+      DB_PASSWORD: postgres
+      DB_PORT: 5432
+      PORT: 3002
+      BILLING_SERVICE_URL: http://billing-service:3003
+      NOTIFICATION_SERVICE_URL: http://notification-service:3004
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      billing-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Billing Service
+  billing-service:
+    build:
+      context: ./billing-service
+      dockerfile: Dockerfile
+    container_name: billing-service
+    environment:
+      DB_USER: postgres
+      DB_HOST: postgres
+      DB_NAME: billing_db
+      DB_PASSWORD: postgres
+      DB_PORT: 5432
+      PORT: 3003
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Notification Service
+  notification-service:
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    container_name: notification-service
+    environment:
+      DB_USER: postgres
+      DB_HOST: postgres
+      DB_NAME: notifications_db
+      DB_PASSWORD: postgres
+      DB_PORT: 5432
+      PORT: 3004
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  microservices-network:
+    driver: bridge
+

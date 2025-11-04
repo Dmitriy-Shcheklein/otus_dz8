@@ -1,0 +1,566 @@
+{
+	"info": {
+		"_postman_id": "otus-dz8-microservices",
+		"name": "OTUS DZ8 Microservices Test Suite",
+		"description": "Тесты для проверки микросервисной архитектуры",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Вывод данных запроса для newman",
+					"console.log('\\n=== REQUEST ===');",
+					"console.log('Method:', pm.request.method);",
+					"console.log('URL:', pm.request.url.toString());",
+					"if (pm.request.body && pm.request.body.raw) {",
+					"    console.log('Body:', pm.request.body.raw);",
+					"}"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Вывод данных ответа для newman",
+					"console.log('\\n=== RESPONSE ===');",
+					"console.log('Status:', pm.response.code, pm.response.status);",
+					"console.log('Body:', pm.response.text());",
+					"console.log('\\n---');"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "1. Создание пользователя",
+			"item": [
+				{
+					"name": "Создать пользователя",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Генерация уникального email",
+									"var timestamp = new Date().getTime();",
+									"var email = 'test_user_' + timestamp + '@example.com';",
+									"pm.variables.set('test_email', email);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Пользователь создан\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.user).to.have.property('id');",
+									"    pm.expect(jsonData.user).to.have.property('email');",
+									"    pm.collectionVariables.set(\"user_id\", jsonData.user.id);",
+									"    pm.collectionVariables.set(\"user_email\", jsonData.user.email);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"{{test_email}}\",\n    \"password\": \"test123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}:3001/api/users",
+							"host": ["{{baseUrl}}"],
+							"port": "3001",
+							"path": ["api", "users"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Проверить что аккаунт создался в биллинге",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Аккаунт автоматически создан в биллинге\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.account).to.have.property('id');",
+									"    pm.expect(jsonData.account.user_id).to.eql(parseInt(pm.collectionVariables.get(\"user_id\")));",
+									"    pm.expect(jsonData.account.balance).to.eql(0);",
+									"    pm.collectionVariables.set(\"account_id\", jsonData.account.id);",
+									"    console.log(\"Аккаунт успешно создан автоматически при создании пользователя\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}:3003/api/accounts/user/{{user_id}}",
+							"host": ["{{baseUrl}}"],
+							"port": "3003",
+							"path": ["api", "accounts", "user", "{{user_id}}"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. Пополнение счета пользователя",
+			"item": [
+				{
+					"name": "Пополнить счет пользователя",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Установка суммы пополнения",
+									"pm.variables.set('deposit_amount', 1000);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Счет пополнен\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.account).to.have.property('id');",
+									"    pm.expect(jsonData.account).to.have.property('balance');",
+									"    var depositAmount = parseFloat(pm.variables.get('deposit_amount'));",
+									"    var newBalance = parseFloat(jsonData.account.balance);",
+									"    var initialBalance = parseFloat(pm.collectionVariables.get('account_balance_after_deposit') || 0);",
+									"    pm.expect(newBalance).to.equal(initialBalance + depositAmount);",
+									"    pm.collectionVariables.set('account_balance_after_deposit', newBalance);",
+									"    console.log('Баланс до пополнения:', initialBalance);",
+									"    console.log('Сумма пополнения:', depositAmount);",
+									"    console.log('Баланс после пополнения:', newBalance);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"user_id\": {{user_id}},\n    \"amount\": {{deposit_amount}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}:3003/api/accounts/deposit",
+							"host": ["{{baseUrl}}"],
+							"port": "3003",
+							"path": ["api", "accounts", "deposit"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Создание заказа (достаточно средств)",
+			"item": [
+				{
+					"name": "Создать заказ на сумму меньше баланса",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Установка параметров заказа",
+									"var productId = 1;",
+									"var orderPrice = 500; // Меньше баланса после пополнения",
+									"pm.variables.set('product_id', productId);",
+									"pm.variables.set('order_price_success', orderPrice);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Заказ создан успешно\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.order).to.have.property('id');",
+									"    pm.expect(jsonData.order).to.have.property('status');",
+									"    pm.expect(jsonData.order.status).to.eql('success');",
+									"    pm.expect(jsonData.order).to.have.property('account_id');",
+									"    pm.expect(jsonData.order.account_id).to.not.be.null;",
+									"    pm.collectionVariables.set('order_id_success', jsonData.order.id);",
+									"    console.log('Заказ создан успешно, ID:', jsonData.order.id);",
+									"    console.log('Статус:', jsonData.order.status);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"product_id\": {{product_id}},\n    \"user_id\": {{user_id}},\n    \"price\": {{order_price_success}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}:3002/api/orders",
+							"host": ["{{baseUrl}}"],
+							"port": "3002",
+							"path": ["api", "orders"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "4. Проверка баланса после успешного заказа",
+			"item": [
+				{
+					"name": "Проверить баланс пользователя",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Баланс уменьшился на сумму заказа\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.account).to.have.property('balance');",
+									"    var currentBalance = parseFloat(jsonData.account.balance);",
+									"    var balanceAfterDeposit = parseFloat(pm.collectionVariables.get('account_balance_after_deposit') || 0);",
+									"    var orderPrice = parseFloat(pm.variables.get('order_price_success') || 500);",
+									"    var expectedBalance = balanceAfterDeposit - orderPrice;",
+									"    ",
+									"    pm.expect(currentBalance).to.be.closeTo(expectedBalance, 0.01);",
+									"    pm.collectionVariables.set('balance_after_order', currentBalance);",
+									"    console.log('Баланс до заказа:', balanceAfterDeposit);",
+									"    console.log('Сумма заказа:', orderPrice);",
+									"    console.log('Ожидаемый баланс:', expectedBalance);",
+									"    console.log('Текущий баланс:', currentBalance);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}:3003/api/accounts/user/{{user_id}}",
+							"host": ["{{baseUrl}}"],
+							"port": "3003",
+							"path": ["api", "accounts", "user", "{{user_id}}"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "5. Проверка уведомлений после успешного заказа",
+			"item": [
+				{
+					"name": "Получить уведомления по order_id",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Уведомление отправлено с payment_result = success\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('notifications');",
+									"    pm.expect(jsonData.notifications).to.be.an('array');",
+									"    pm.expect(jsonData.notifications.length).to.be.at.least(1);",
+									"    ",
+									"    var orderId = parseInt(pm.collectionVariables.get('order_id_success'));",
+									"    var notification = jsonData.notifications.find(n => n.order_id === orderId);",
+									"    pm.expect(notification).to.not.be.undefined;",
+									"    pm.expect(notification.payment_result).to.eql('success');",
+									"    pm.expect(notification).to.have.property('sent_at');",
+									"    ",
+									"    console.log('Уведомление найдено:');",
+									"    console.log('  ID:', notification.id);",
+									"    console.log('  Order ID:', notification.order_id);",
+									"    console.log('  Payment Result:', notification.payment_result);",
+									"    console.log('  Sent At:', notification.sent_at);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}:3004/api/notifications/order/{{order_id_success}}",
+							"host": ["{{baseUrl}}"],
+							"port": "3004",
+							"path": ["api", "notifications", "order", "{{order_id_success}}"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "6. Создание заказа (недостаточно средств)",
+			"item": [
+				{
+					"name": "Создать заказ на сумму больше баланса",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Установка параметров заказа с недостатком средств",
+									"var productId = 2;",
+									"var orderPrice = 2000; // Больше текущего баланса",
+									"pm.variables.set('product_id_failed', productId);",
+									"pm.variables.set('order_price_failed', orderPrice);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Заказ создан со статусом failed\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.order).to.have.property('id');",
+									"    pm.expect(jsonData.order).to.have.property('status');",
+									"    pm.expect(jsonData.order.status).to.eql('failed');",
+									"    pm.collectionVariables.set('order_id_failed', jsonData.order.id);",
+									"    console.log('Заказ создан со статусом failed, ID:', jsonData.order.id);",
+									"    console.log('Статус:', jsonData.order.status);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"product_id\": {{product_id_failed}},\n    \"user_id\": {{user_id}},\n    \"price\": {{order_price_failed}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}:3002/api/orders",
+							"host": ["{{baseUrl}}"],
+							"port": "3002",
+							"path": ["api", "orders"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "7. Проверка баланса после неудачного заказа",
+			"item": [
+				{
+					"name": "Проверить баланс пользователя",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Баланс не изменился после неудачного заказа\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.account).to.have.property('balance');",
+									"    var currentBalance = parseFloat(jsonData.account.balance);",
+									"    var balanceAfterOrder = parseFloat(pm.collectionVariables.get('balance_after_order') || 0);",
+									"    ",
+									"    // Баланс должен остаться таким же, как после успешного заказа",
+									"    pm.expect(currentBalance).to.be.closeTo(balanceAfterOrder, 0.01);",
+									"    ",
+									"    console.log('Баланс после успешного заказа:', balanceAfterOrder);",
+									"    console.log('Текущий баланс (после неудачного заказа):', currentBalance);",
+									"    console.log('Баланс не изменился - заказ был отклонен из-за недостатка средств');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}:3003/api/accounts/user/{{user_id}}",
+							"host": ["{{baseUrl}}"],
+							"port": "3003",
+							"path": ["api", "accounts", "user", "{{user_id}}"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "8. Проверка уведомлений после неудачного заказа",
+			"item": [
+				{
+					"name": "Получить уведомления по order_id",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Статус код 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Уведомление отправлено с payment_result = failed\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('notifications');",
+									"    pm.expect(jsonData.notifications).to.be.an('array');",
+									"    pm.expect(jsonData.notifications.length).to.be.at.least(1);",
+									"    ",
+									"    var orderId = parseInt(pm.collectionVariables.get('order_id_failed'));",
+									"    var notification = jsonData.notifications.find(n => n.order_id === orderId);",
+									"    pm.expect(notification).to.not.be.undefined;",
+									"    pm.expect(notification.payment_result).to.eql('failed');",
+									"    pm.expect(notification).to.have.property('sent_at');",
+									"    ",
+									"    console.log('Уведомление найдено:');",
+									"    console.log('  ID:', notification.id);",
+									"    console.log('  Order ID:', notification.order_id);",
+									"    console.log('  Payment Result:', notification.payment_result);",
+									"    console.log('  Sent At:', notification.sent_at);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}:3004/api/notifications/order/{{order_id_failed}}",
+							"host": ["{{baseUrl}}"],
+							"port": "3004",
+							"path": ["api", "notifications", "order", "{{order_id_failed}}"]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://arch.homework",
+			"type": "string"
+		},
+		{
+			"key": "user_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "account_id",
+			"value": "",
+			"type": "string"
+		}
+	]
+}
+

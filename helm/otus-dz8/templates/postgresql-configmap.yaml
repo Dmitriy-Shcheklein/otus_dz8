@@ -1,0 +1,14 @@
+{{- if .Values.postgresql.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: {{ .Values.namespace }}
+data:
+  init-multiple-databases.sql: |
+    CREATE DATABASE users_db;
+    CREATE DATABASE orders_db;
+    CREATE DATABASE billing_db;
+    CREATE DATABASE notifications_db;
+{{- end }}
+

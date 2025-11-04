@@ -1,0 +1,125 @@
+# Default values for otus-dz8
+# This is a YAML-formatted file.
+
+namespace: otus-dz8
+
+# PostgreSQL configuration
+postgresql:
+  enabled: true
+  image: postgres:15-alpine
+  postgresqlUsername: postgres
+  postgresqlPassword: postgres
+  postgresqlDatabase: postgres
+  persistence:
+    enabled: false
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+# User Service
+userService:
+  enabled: true
+  image:
+    repository: otus_dz8-user-service
+    tag: latest
+    pullPolicy: Never
+  service:
+    type: LoadBalancer
+    port: 3001
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  env:
+    DB_USER: postgres
+    DB_HOST: postgres-service
+    DB_NAME: users_db
+    DB_PASSWORD: postgres
+    DB_PORT: "5432"
+    PORT: "3001"
+    BILLING_SERVICE_URL: http://billing-service:3003
+
+# Billing Service
+billingService:
+  enabled: true
+  image:
+    repository: otus_dz8-billing-service
+    tag: latest
+    pullPolicy: Never
+  service:
+    type: LoadBalancer
+    port: 3003
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  env:
+    DB_USER: postgres
+    DB_HOST: postgres-service
+    DB_NAME: billing_db
+    DB_PASSWORD: postgres
+    DB_PORT: "5432"
+    PORT: "3003"
+
+# Order Service
+orderService:
+  enabled: true
+  image:
+    repository: otus_dz8-order-service
+    tag: latest
+    pullPolicy: Never
+  service:
+    type: LoadBalancer
+    port: 3002
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  env:
+    DB_USER: postgres
+    DB_HOST: postgres-service
+    DB_NAME: orders_db
+    DB_PASSWORD: postgres
+    DB_PORT: "5432"
+    PORT: "3002"
+    BILLING_SERVICE_URL: http://billing-service:3003
+    NOTIFICATION_SERVICE_URL: http://notification-service:3004
+
+# Notification Service
+notificationService:
+  enabled: true
+  image:
+    repository: otus_dz8-notification-service
+    tag: latest
+    pullPolicy: Never
+  service:
+    type: LoadBalancer
+    port: 3004
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  env:
+    DB_USER: postgres
+    DB_HOST: postgres-service
+    DB_NAME: notifications_db
+    DB_PASSWORD: postgres
+    DB_PORT: "5432"
+    PORT: "3004"
+

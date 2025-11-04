@@ -1,0 +1,62 @@
+{{- if .Values.billingService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-service
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: billing-service
+spec:
+  type: {{ .Values.billingService.service.type }}
+  ports:
+    - port: {{ .Values.billingService.service.port }}
+      targetPort: 3003
+      protocol: TCP
+      name: http
+  selector:
+    app: billing-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-service
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: billing-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing-service
+  template:
+    metadata:
+      labels:
+        app: billing-service
+    spec:
+      containers:
+      - name: billing-service
+        image: {{ .Values.billingService.image.repository }}:{{ .Values.billingService.image.tag }}
+        imagePullPolicy: {{ .Values.billingService.image.pullPolicy }}
+        ports:
+        - containerPort: 3003
+        env:
+        {{- range $key, $value := .Values.billingService.env }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.billingService.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3003
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3003
+          initialDelaySeconds: 10
+          periodSeconds: 5
+{{- end }}
+
